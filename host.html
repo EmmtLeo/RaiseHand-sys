@@ -317,6 +317,8 @@
       let database;
       let game = { status: "waiting", countdownEndAt: null, winners: [] };
       let scores = {};
+      let scoresLoaded = false;
+      let scoresLoadError = "";
       let serverOffset = 0;
       let offsetReady = false;
       let connected = false;
@@ -360,6 +362,25 @@
           .replace(/\//g, "%2F");
       }
 
+      function decodeScoreKey(key) {
+        try {
+          return decodeURIComponent(key);
+        } catch {
+          return key;
+        }
+      }
+
+      function getScoreEntry(key, value) {
+        const scoreValue = value && typeof value === "object" ? value.score : value;
+        return {
+          key,
+          nickname: value && typeof value === "object" && value.nickname
+            ? value.nickname
+            : decodeScoreKey(key),
+          score: Number(scoreValue) || 0,
+        };
+      }
+
       function renderWinners() {
         const winners = getWinners(game.winners);
         winnersElement.replaceChildren();
@@ -401,11 +422,7 @@
 
       function renderScores() {
         const entries = Object.entries(scores || {})
-          .filter(([, value]) => value && typeof value === "object")
-          .map(([key, value]) => ({
-            nickname: value.nickname || key,
-            score: Number(value.score) || 0,
-          }))
+          .map(([key, value]) => getScoreEntry(key, value))
           .sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "zh-Hant"));
         scoreList.replaceChildren();
 
@@ -438,20 +455,24 @@
         const activeElement = document.activeElement;
         if (activeElement && activeElement.matches(".adjustment-row input")) return;
 
+        if (!scoresLoaded || scoresLoadError) {
+          adjustmentList.replaceChildren();
+          const message = document.createElement("p");
+          message.className = "score-dialog-empty";
+          message.textContent = scoresLoadError || "正在載入分數…";
+          adjustmentList.append(message);
+          return;
+        }
+
         const entries = Object.entries(scores || {})
-          .filter(([, value]) => value && typeof value === "object")
-          .map(([key, value]) => ({
-            key,
-            nickname: value.nickname || key,
-            score: Math.max(0, Number(value.score) || 0),
-          }))
+          .map(([key, value]) => getScoreEntry(key, value))
           .sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "zh-Hant"));
         adjustmentList.replaceChildren();
 
         if (entries.length === 0) {
           const empty = document.createElement("p");
           empty.className = "score-dialog-empty";
-          empty.textContent = "目前沒有可調整的分數。";
+          empty.textContent = "目前尚無分數紀錄";
           adjustmentList.append(empty);
           return;
         }
@@ -516,13 +537,15 @@
         errorElement.textContent = text;
       }
 
-      async function changeScore(nickname, change) {
+      async function changeScore(nickname, change, existingKey) {
         if (!connected) return false;
         errorElement.textContent = "";
         try {
-          const scoreRef = ref(database, "scores/" + safeScoreKey(nickname));
+          const scoreRef = ref(database, "scores/" + (existingKey || safeScoreKey(nickname)));
           const result = await runTransaction(scoreRef, (current) => {
-            const currentScore = Number(current && current.score) || 0;
+            const currentScore = Number(
+              current && typeof current === "object" ? current.score : current,
+            ) || 0;
             const nextScore = typeof change === "function"
               ? change(currentScore)
               : currentScore + change;
@@ -625,8 +648,8 @@
       }
 
       function openScoreDialog() {
-        renderAdjustments();
         scoreDialog.hidden = false;
+        renderAdjustments();
         document.getElementById("close-score-dialog").focus();
       }
 
@@ -688,12 +711,14 @@
 
         button.disabled = true;
         row.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        const nickname = row.querySelector(".adjustment-name").textContent;
+        const existingKey = row.dataset.key;
         if (button.dataset.action === "plus") {
-          await changeScore(row.querySelector(".adjustment-name").textContent, 1);
+          await changeScore(nickname, 1, existingKey);
         } else if (button.dataset.action === "minus") {
-          await changeScore(row.querySelector(".adjustment-name").textContent, -1);
+          await changeScore(nickname, -1, existingKey);
         } else {
-          await changeScore(row.querySelector(".adjustment-name").textContent, () => Math.floor(currentScore));
+          await changeScore(nickname, () => Math.floor(currentScore), existingKey);
         }
         renderAdjustments();
       });
@@ -723,8 +748,15 @@
 
           onValue(ref(database, "scores"), (snapshot) => {
             scores = snapshot.val() || {};
+            scoresLoaded = true;
+            scoresLoadError = "";
             renderScores();
-          }, (error) => showError("讀取記分板失敗：" + error.message));
+          }, (error) => {
+            scoresLoaded = true;
+            scoresLoadError = "讀取分數失敗：" + error.message;
+            showError(scoresLoadError);
+            renderAdjustments();
+          });
 
           onValue(ref(database, "players"), (snapshot) => {
             document.getElementById("online").textContent =
