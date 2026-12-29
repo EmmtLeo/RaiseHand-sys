@@ -13,6 +13,7 @@
         color: #f8fafc;
       }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       body {
         min-height: 100vh;
         margin: 0;
@@ -22,8 +23,7 @@
         background: radial-gradient(ellipse at top, #1e3a5f 0%, #101827 65%);
       }
       main { width: min(100%, 440px); text-align: center; }
-      h1 { margin: 0 0 8px; font-size: clamp(2rem, 9vw, 3rem); }
-      .subtitle { margin: 0 0 30px; color: #bac7d8; }
+      h1 { margin: 0 0 12px; font-size: clamp(2rem, 9vw, 3rem); }
       .panel {
         padding: 26px 22px;
         border: 1px solid #34445a;
@@ -32,34 +32,35 @@
         box-shadow: 0 24px 65px #0005;
       }
       .name-form { display: grid; gap: 12px; }
-      input, .join-button, .buzzer {
+      input, button {
         width: 100%;
-        min-height: 62px;
+        min-height: 64px;
         border: 0;
         border-radius: 16px;
         font: inherit;
       }
       input { padding: 0 18px; color: #111827; background: #fff; font-size: 1.15rem; }
       .join-button { cursor: pointer; color: #fff; background: #2563eb; font-weight: 750; font-size: 1.15rem; }
+      .status { display: grid; min-height: 230px; place-items: center; }
+      .status-text { font-size: clamp(1.7rem, 8vw, 2.5rem); font-weight: 800; }
+      .countdown { font-size: clamp(7rem, 35vw, 12rem); line-height: 1; font-weight: 900; }
       .buzzer {
         min-height: 220px;
-        margin-top: 18px;
         padding: 20px;
         color: #fff;
-        font-size: clamp(2rem, 10vw, 3.5rem);
+        background: #16a34a;
+        font-size: clamp(2.5rem, 12vw, 4rem);
         font-weight: 900;
-        letter-spacing: .04em;
-        transition: transform .08s, background .2s;
+        box-shadow: 0 12px 35px #16a34a55;
       }
       .buzzer:active:not(:disabled) { transform: scale(.97); }
-      .buzzer.waiting { background: #596579; }
-      .buzzer.active { cursor: pointer; background: #16a34a; box-shadow: 0 12px 35px #16a34a55; }
-      .buzzer.active:disabled { cursor: default; background: #64748b; box-shadow: none; }
-      .message { min-height: 1.5em; margin: 18px 0 0; color: #cbd5e1; font-size: 1.1rem; }
+      .buzzer:disabled { cursor: default; background: #64748b; box-shadow: none; }
+      .message { min-height: 1.5em; margin: 20px 0 0; color: #cbd5e1; font-size: 1.1rem; }
       .message.success { color: #86efac; font-weight: 750; }
       .message.error { color: #fca5a5; }
       .connection { margin: 18px 0 0; color: #94a3b8; font-size: .9rem; }
       @media (max-height: 650px) {
+        .status { min-height: 160px; }
         .buzzer { min-height: 150px; }
         .panel { padding: 20px; }
       }
@@ -68,14 +69,17 @@
   <body>
     <main>
       <h1>搶答機</h1>
-      <p class="subtitle">準備好，看到開始就按下搶答！</p>
       <section class="panel">
-        <form class="name-form" id="name-form">
-          <input id="nickname" maxlength="24" autocomplete="nickname" placeholder="輸入你的暱稱" aria-label="你的暱稱" required>
-          <button class="join-button" type="submit">加入搶答</button>
+        <form class="name-form" id="join-form">
+          <input id="nickname" maxlength="24" autocomplete="nickname" placeholder="輸入暱稱" aria-label="暱稱" required>
+          <button class="join-button" id="join-button" type="submit">加入</button>
         </form>
-        <button class="buzzer waiting" id="buzzer" type="button" disabled>等待開始</button>
-        <p class="message" id="message" aria-live="polite">請先輸入暱稱加入。</p>
+        <div class="status" id="game-panel" hidden>
+          <div class="status-text" id="status-text">等待開始</div>
+          <div class="countdown" id="countdown" hidden aria-live="assertive"></div>
+          <button class="buzzer" id="buzzer" type="button" hidden>搶答</button>
+        </div>
+        <p class="message" id="message" aria-live="polite"></p>
         <p class="connection" id="connection">正在連線至 Firebase…</p>
       </section>
     </main>
@@ -92,21 +96,28 @@
       } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
       import firebaseConfig from "./firebase-config.js";
 
-      const form = document.getElementById("name-form");
+      const form = document.getElementById("join-form");
       const nicknameInput = document.getElementById("nickname");
+      const joinButton = document.getElementById("join-button");
+      const gamePanel = document.getElementById("game-panel");
+      const statusText = document.getElementById("status-text");
+      const countdown = document.getElementById("countdown");
       const buzzer = document.getElementById("buzzer");
       const message = document.getElementById("message");
       const connection = document.getElementById("connection");
       const configured = !Object.values(firebaseConfig).some((value) => value.startsWith("YOUR_"));
-      let game = { state: "waiting", winners: [] };
-      let nickname = localStorage.getItem("buzzer-nickname") || "";
-      let playerId = localStorage.getItem("buzzer-player-id");
-      let registered = false;
+      let database;
+      let game = { status: "waiting", startAt: null, winners: [] };
+      let serverOffset = 0;
+      let offsetReady = false;
       let connected = false;
+      let joined = false;
+      let registered = false;
       let submitting = false;
+      let activating = false;
       let registrationAttempt = 0;
       let notice = "";
-      let database;
+      let playerId = localStorage.getItem("buzzer-player-id");
 
       if (!playerId) {
         playerId = typeof crypto.randomUUID === "function"
@@ -114,52 +125,87 @@
           : Date.now().toString(36) + Math.random().toString(36).slice(2);
         localStorage.setItem("buzzer-player-id", playerId);
       }
-      nicknameInput.value = nickname;
 
       function getWinners(value) {
         const winners = Array.isArray(value) ? value : Object.values(value || {});
-        return winners.filter((winner) => winner && winner.playerId).slice(0, 3);
+        return winners.filter((winner) => winner && winner.playerId).slice(0, 5);
+      }
+
+      function serverNow() {
+        return Date.now() + serverOffset;
       }
 
       function render() {
         const winners = getWinners(game.winners);
         const myRank = winners.findIndex((winner) => winner.playerId === playerId);
-        const full = winners.length >= 3;
-        buzzer.className = "buzzer " + (game.state === "active" ? "active" : "waiting");
-        buzzer.textContent = game.state === "active" ? "搶答！" : "等待開始";
-        buzzer.disabled = !registered || submitting || game.state !== "active" || myRank !== -1 || full;
+        const full = winners.length >= 5;
+        form.hidden = joined;
+        gamePanel.hidden = !joined;
 
-        message.className = "message";
-        if (notice) {
-          message.textContent = notice;
-        } else if (myRank !== -1) {
-          message.textContent = "恭喜你搶到第 " + (myRank + 1) + " 名！";
-          message.classList.add("success");
-        } else if (full) {
-          message.textContent = "已額滿，本回合搶答結束。";
-        } else if (!registered) {
-          message.textContent = nickname ? "正在加入…" : "請先輸入暱稱加入。";
-        } else if (game.state === "waiting") {
-          message.textContent = "已加入，等待主持人開始。";
+        if (!joined) {
+          message.textContent = notice || "";
         } else {
-          message.textContent = "搶答中，快按下按鈕！";
+          const isCountdown = game.status === "countdown" && Number.isFinite(game.startAt);
+          const secondsLeft = isCountdown
+            ? Math.max(1, Math.ceil((game.startAt - serverNow()) / 1000))
+            : 0;
+          countdown.hidden = !isCountdown;
+          statusText.hidden = isCountdown || (game.status === "active" && !full && myRank === -1);
+          buzzer.hidden = game.status !== "active" || full || myRank !== -1;
+          buzzer.disabled = !registered || submitting || !offsetReady;
+
+          if (isCountdown) {
+            countdown.textContent = String(secondsLeft);
+          } else if (myRank !== -1) {
+            statusText.textContent = "你搶到第 " + (myRank + 1) + " 名！";
+          } else if (full) {
+            statusText.textContent = "已額滿";
+          } else if (game.status === "active") {
+            statusText.hidden = true;
+          } else {
+            statusText.textContent = "等待開始";
+          }
+
+          if (notice) {
+            message.textContent = notice;
+            message.className = "message error";
+          } else if (!registered) {
+            message.textContent = connected ? "正在加入…" : "等待連線後加入…";
+            message.className = "message";
+          } else if (myRank !== -1) {
+            message.textContent = "恭喜你搶到第 " + (myRank + 1) + " 名！";
+            message.className = "message success";
+          } else if (full) {
+            message.textContent = "本回合前五名已額滿。";
+            message.className = "message";
+          } else if (game.status === "active") {
+            message.textContent = "搶答中，快按下按鈕！";
+            message.className = "message";
+          } else {
+            message.textContent = "";
+            message.className = "message";
+          }
         }
 
-        connection.textContent = connected
-          ? "已連線至 Firebase"
-          : "連線中斷，等待重新連線…";
+        if (!configured) {
+          connection.textContent = "尚未設定 Firebase";
+        } else if (!connected) {
+          connection.textContent = "連線中斷，等待重新連線…";
+        } else {
+          connection.textContent = "已連線至 Firebase";
+        }
       }
 
       async function registerPlayer() {
-        if (!connected || !nickname) return;
+        if (!connected || !joined || !database) return;
         const attempt = ++registrationAttempt;
-        const joiningNickname = nickname;
+        const name = nicknameInput.value.trim();
         registered = false;
         render();
         try {
           const playerRef = ref(database, "players/" + playerId);
           await onDisconnect(playerRef).remove();
-          await set(playerRef, { nickname: joiningNickname, joinedAt: serverTimestamp() });
+          await set(playerRef, { nickname: name, joinedAt: serverTimestamp() });
           if (attempt !== registrationAttempt || !connected) return;
           registered = true;
           notice = "";
@@ -167,45 +213,85 @@
         } catch (error) {
           if (attempt !== registrationAttempt) return;
           notice = "加入失敗：" + error.message;
+          joined = false;
+          registered = false;
           render();
+        }
+      }
+
+      async function activateIfReady() {
+        if (activating || !offsetReady || game.status !== "countdown") return;
+        if (!Number.isFinite(game.startAt) || serverNow() < game.startAt) return;
+        activating = true;
+        try {
+          await runTransaction(ref(database, "game"), (current) => {
+            if (
+              !current ||
+              current.status !== "countdown" ||
+              !Number.isFinite(current.startAt) ||
+              serverNow() < current.startAt
+            ) {
+              return;
+            }
+            return { ...current, status: "active" };
+          }, { applyLocally: false });
+        } catch (error) {
+          notice = "切換搶答狀態失敗：" + error.message;
+          render();
+        } finally {
+          activating = false;
         }
       }
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
-        nickname = nicknameInput.value.trim();
-        if (!nickname) {
-          notice = "請輸入有效暱稱後再加入。";
+        if (!configured) {
+          notice = "請先在 firebase-config.js 填入 Firebase 專案設定。";
           render();
           return;
         }
-        localStorage.setItem("buzzer-nickname", nickname);
+        const name = nicknameInput.value.trim();
+        if (!name) {
+          notice = "請輸入有效暱稱。";
+          render();
+          return;
+        }
         notice = "";
+        joined = true;
+        render();
         registerPlayer();
       });
 
       buzzer.addEventListener("click", async () => {
-        if (!registered || submitting || game.state !== "active") return;
+        if (!registered || submitting || !offsetReady) return;
         submitting = true;
         notice = "";
         render();
         try {
           const result = await runTransaction(ref(database, "game"), (current) => {
-            if (!current || current.state !== "active") return;
+            if (!current || current.status !== "active") return;
+            if (
+              Number.isFinite(current.startAt) &&
+              serverNow() < current.startAt
+            ) {
+              return;
+            }
             const winners = getWinners(current.winners);
             if (
-              winners.length >= 3 ||
+              winners.length >= 5 ||
               winners.some((winner) => winner.playerId === playerId)
             ) {
               return;
             }
-            winners.push({ playerId, nickname, timestamp: serverTimestamp() });
+            winners.push({
+              playerId,
+              nickname: nicknameInput.value.trim(),
+              timestamp: serverTimestamp(),
+            });
             return { ...current, winners };
           }, { applyLocally: false });
 
-          if (!result.committed) {
-            notice = "本回合已結束、已額滿，或你已經搶答過。";
-          }
+          if (!result.committed) notice = "本回合已結束、已額滿，或你已經搶答過。";
         } catch (error) {
           notice = "送出搶答失敗：" + error.message;
         } finally {
@@ -216,7 +302,6 @@
 
       if (!configured) {
         notice = "請先在 firebase-config.js 填入 Firebase 專案設定。";
-        connection.textContent = "尚未設定 Firebase";
         render();
       } else {
         try {
@@ -224,24 +309,42 @@
           database = getDatabase(app);
 
           onValue(ref(database, "game"), (snapshot) => {
-            game = snapshot.val() || { state: "waiting", winners: [] };
-            if (game.state !== "active") game.state = "waiting";
+            game = snapshot.val() || { status: "waiting", startAt: null, winners: [] };
+            if (!["waiting", "countdown", "active"].includes(game.status)) {
+              game.status = "waiting";
+            }
             game.winners = getWinners(game.winners);
             render();
+            activateIfReady();
           }, (error) => {
             notice = "讀取遊戲狀態失敗：" + error.message;
             render();
           });
 
+          onValue(ref(database, ".info/serverTimeOffset"), (snapshot) => {
+            serverOffset = Number(snapshot.val()) || 0;
+            offsetReady = true;
+            render();
+            activateIfReady();
+          });
+
           onValue(ref(database, ".info/connected"), (snapshot) => {
             connected = snapshot.val() === true;
-            if (connected && nickname) registerPlayer();
             if (!connected) {
               registrationAttempt++;
               registered = false;
+            } else if (joined) {
+              registerPlayer();
             }
             render();
           });
+
+          setInterval(() => {
+            if (game.status === "countdown") {
+              render();
+              activateIfReady();
+            }
+          }, 50);
         } catch (error) {
           notice = "Firebase 初始化失敗：" + error.message;
           render();
