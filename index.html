@@ -21,6 +21,7 @@
         place-items: center;
         padding: 24px;
         background: radial-gradient(ellipse at top, #1e3a5f 0%, #101827 65%);
+        -webkit-tap-highlight-color: transparent;
       }
       main { width: min(100%, 440px); text-align: center; }
       h1 { margin: 0 0 12px; font-size: clamp(2rem, 9vw, 3rem); }
@@ -31,7 +32,7 @@
         background: #192538;
         box-shadow: 0 24px 65px #0005;
       }
-      .name-form { display: grid; gap: 12px; }
+      .name-form { display: grid; gap: 12px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
       input, button {
         width: 100%;
         min-height: 64px;
@@ -40,8 +41,8 @@
         font: inherit;
       }
       input { padding: 0 18px; color: #111827; background: #fff; font-size: 1.15rem; }
-      .join-button { cursor: pointer; color: #fff; background: #2563eb; font-weight: 750; font-size: 1.15rem; }
-      .status { display: grid; min-height: 230px; place-items: center; }
+      .join-button { cursor: pointer; color: #fff; background: #2563eb; font-weight: 750; font-size: 1.15rem; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      .status { display: grid; min-height: 230px; place-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
       .status-text { font-size: clamp(1.7rem, 8vw, 2.5rem); font-weight: 800; }
       .countdown { font-size: clamp(7rem, 35vw, 12rem); line-height: 1; font-weight: 900; }
       .buzzer {
@@ -52,13 +53,18 @@
         font-size: clamp(2.5rem, 12vw, 4rem);
         font-weight: 900;
         box-shadow: 0 12px 35px #16a34a55;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
       }
       .buzzer:active:not(:disabled) { transform: scale(.97); }
       .buzzer:disabled { cursor: default; background: #64748b; box-shadow: none; }
       .message { min-height: 1.5em; margin: 20px 0 0; color: #cbd5e1; font-size: 1.1rem; }
       .message.success { color: #86efac; font-weight: 750; }
       .message.error { color: #fca5a5; }
-      .connection { margin: 18px 0 0; color: #94a3b8; font-size: .9rem; }
+      .connection { margin: 18px 0 0; padding: 10px 12px; border-radius: 10px; color: #bbf7d0; background: #14532d66; font-size: .9rem; }
+      .connection.disconnected { color: #fecaca; background: #7f1d1d99; font-weight: 700; }
       @media (max-height: 650px) {
         .status { min-height: 160px; }
         .buzzer { min-height: 150px; }
@@ -107,7 +113,7 @@
       const connection = document.getElementById("connection");
       const configured = !Object.values(firebaseConfig).some((value) => value.startsWith("YOUR_"));
       let database;
-      let game = { status: "waiting", startAt: null, winners: [] };
+      let game = { status: "waiting", countdownEndAt: null, winners: [] };
       let serverOffset = 0;
       let offsetReady = false;
       let connected = false;
@@ -135,6 +141,10 @@
         return Date.now() + serverOffset;
       }
 
+      function getCountdownEndAt(value) {
+        return Number.isFinite(value.countdownEndAt) ? value.countdownEndAt : value.startAt;
+      }
+
       function render() {
         const winners = getWinners(game.winners);
         const myRank = winners.findIndex((winner) => winner.playerId === playerId);
@@ -145,9 +155,10 @@
         if (!joined) {
           message.textContent = notice || "";
         } else {
-          const isCountdown = game.status === "countdown" && Number.isFinite(game.startAt);
+          const countdownEndAt = getCountdownEndAt(game);
+          const isCountdown = game.status === "countdown" && Number.isFinite(countdownEndAt);
           const secondsLeft = isCountdown
-            ? Math.max(1, Math.ceil((game.startAt - serverNow()) / 1000))
+            ? Math.max(1, Math.ceil((countdownEndAt - serverNow()) / 1000))
             : 0;
           countdown.hidden = !isCountdown;
           statusText.hidden = isCountdown || (game.status === "active" && !full && myRank === -1);
@@ -189,10 +200,13 @@
 
         if (!configured) {
           connection.textContent = "尚未設定 Firebase";
+          connection.classList.add("disconnected");
         } else if (!connected) {
-          connection.textContent = "連線中斷，等待重新連線…";
+          connection.textContent = "連線中斷，重連中…";
+          connection.classList.add("disconnected");
         } else {
           connection.textContent = "已連線至 Firebase";
+          connection.classList.remove("disconnected");
         }
       }
 
@@ -221,15 +235,16 @@
 
       async function activateIfReady() {
         if (activating || !offsetReady || game.status !== "countdown") return;
-        if (!Number.isFinite(game.startAt) || serverNow() < game.startAt) return;
+        const countdownEndAt = getCountdownEndAt(game);
+        if (!Number.isFinite(countdownEndAt) || serverNow() < countdownEndAt) return;
         activating = true;
         try {
           await runTransaction(ref(database, "game"), (current) => {
             if (
               !current ||
               current.status !== "countdown" ||
-              !Number.isFinite(current.startAt) ||
-              serverNow() < current.startAt
+              !Number.isFinite(getCountdownEndAt(current)) ||
+              serverNow() < getCountdownEndAt(current)
             ) {
               return;
             }
@@ -264,15 +279,25 @@
 
       buzzer.addEventListener("click", async () => {
         if (!registered || submitting || !offsetReady) return;
+        const countdownEndAt = getCountdownEndAt(game);
+        if (
+          game.status !== "active" ||
+          !Number.isFinite(countdownEndAt) ||
+          serverNow() < countdownEndAt
+        ) {
+          render();
+          return;
+        }
         submitting = true;
         notice = "";
         render();
         try {
           const result = await runTransaction(ref(database, "game"), (current) => {
-            if (!current || current.status !== "active") return;
             if (
-              Number.isFinite(current.startAt) &&
-              serverNow() < current.startAt
+              !current ||
+              current.status !== "active" ||
+              !Number.isFinite(getCountdownEndAt(current)) ||
+              serverNow() < getCountdownEndAt(current)
             ) {
               return;
             }
@@ -309,7 +334,7 @@
           database = getDatabase(app);
 
           onValue(ref(database, "game"), (snapshot) => {
-            game = snapshot.val() || { status: "waiting", startAt: null, winners: [] };
+            game = snapshot.val() || { status: "waiting", countdownEndAt: null, winners: [] };
             if (!["waiting", "countdown", "active"].includes(game.status)) {
               game.status = "waiting";
             }

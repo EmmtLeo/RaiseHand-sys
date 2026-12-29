@@ -27,10 +27,10 @@
         gap: 24px;
         max-width: 1440px;
         margin: 0 auto 26px;
-        padding-right: 140px;
+        padding-right: 250px;
       }
       h1 { margin: 0; font-size: clamp(2.4rem, 5vw, 4.5rem); letter-spacing: .03em; }
-      .top-actions { position: absolute; top: 0; right: 0; }
+      .top-actions { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
       button {
         min-height: 58px;
         border: 0;
@@ -50,34 +50,59 @@
         background: #202b3c;
         font-size: .9rem;
       }
+      #adjust-scores {
+        min-height: 40px;
+        padding: 7px 12px;
+        border: 1px solid #596579;
+        border-radius: 10px;
+        background: #202b3c;
+        font-size: .9rem;
+      }
+      .connection-banner {
+        max-width: 1440px;
+        margin: -10px auto 18px;
+        padding: 10px 14px;
+        border: 1px solid #8b3c3c;
+        border-radius: 10px;
+        color: #fecaca;
+        background: #7f1d1d99;
+        font-weight: 700;
+      }
+      .connection-banner[hidden] { display: none; }
       .online-box { padding: 12px 22px; border: 1px solid #3a4a63; border-radius: 16px; background: #162235; text-align: center; }
       .status-label { display: block; color: #aab9cc; font-size: .95rem; }
       .online { font-size: 2rem; font-weight: 850; }
       .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1440px; margin: auto; }
       .main-column { min-width: 0; }
       .round-panel {
-        display: flex;
-        min-height: 136px;
-        align-items: center;
-        justify-content: center;
-        gap: 28px;
         margin-bottom: 20px;
-        padding: 18px;
-        border: 1px solid #34445a;
-        border-radius: 22px;
-        background: #141f30;
-        text-align: center;
       }
       #start {
-        min-width: 190px;
-        min-height: 76px;
-        padding: 12px 32px;
+        display: block;
+        width: 100%;
+        min-height: 132px;
+        padding: 24px;
+        border: 1px solid #2bc66a;
+        border-radius: 22px;
         background: #16a34a;
-        font-size: 1.75rem;
+        box-shadow: 0 16px 40px #16a34a35;
+        font-size: clamp(2rem, 5vw, 3rem);
       }
-      .round-info { min-width: 150px; color: #c5d0df; font-size: 1.2rem; }
-      .countdown { min-height: 1em; color: #fff; font-size: clamp(4rem, 9vw, 7rem); line-height: 1; font-weight: 900; }
       .error { max-width: 300px; color: #fca5a5; font-size: .95rem; overflow-wrap: anywhere; }
+      .countdown-overlay {
+        position: fixed;
+        z-index: 20;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #050a13d9;
+        color: #fff;
+        font-size: clamp(10rem, 35vw, 24rem);
+        line-height: 1;
+        font-weight: 950;
+        text-shadow: 0 0 60px #fff5;
+      }
+      .countdown-overlay[hidden] { display: none; }
       .winners { display: grid; gap: 12px; }
       .winner {
         display: grid;
@@ -121,25 +146,94 @@
       #qrcode { display: grid; min-height: 216px; place-items: center; padding: 10px; border-radius: 14px; background: white; }
       #qrcode img, #qrcode canvas { max-width: 100%; height: auto; }
       .qr-caption { margin: 12px 0 0; color: #c5d0df; text-align: center; }
+      .player-link { display: grid; gap: 8px; margin-top: 16px; }
+      .player-url { overflow-wrap: anywhere; color: #d7e1ef; font-size: .9rem; line-height: 1.4; user-select: all; }
+      #copy-player-url { min-height: 42px; border-radius: 10px; background: #34445a; font-size: .95rem; }
       .score-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
       .score-row { display: flex; justify-content: space-between; gap: 14px; padding: 10px 12px; border-radius: 10px; background: #1b293d; }
       .score-name { overflow-wrap: anywhere; }
       .score-value { flex: 0 0 auto; color: #cbd5e1; font-weight: 800; }
       .empty-score { color: #738095; }
+      .score-dialog[hidden] { display: none; }
+      .score-dialog {
+        position: fixed;
+        z-index: 30;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: #050a13d9;
+      }
+      .score-dialog-panel {
+        width: min(100%, 620px);
+        max-height: min(85vh, 760px);
+        overflow: auto;
+        padding: 22px;
+        border: 1px solid #45536a;
+        border-radius: 20px;
+        background: #141f30;
+        box-shadow: 0 24px 70px #0008;
+      }
+      .score-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+      .score-dialog-header h2 { margin: 0; font-size: 1.5rem; }
+      #close-score-dialog { min-height: 40px; padding: 6px 12px; background: #34445a; font-size: .95rem; }
+      .adjustment-list { display: grid; gap: 10px; }
+      .adjustment-row {
+        display: grid;
+        grid-template-columns: minmax(100px, 1fr) 44px 78px 44px 72px;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 12px;
+        background: #1b293d;
+      }
+      .adjustment-name { min-width: 0; overflow-wrap: anywhere; }
+      .adjustment-row button { min-height: 42px; border-radius: 9px; background: #34445a; font-size: 1.1rem; }
+      .adjustment-row .apply-score { background: #2563eb; font-size: .9rem; }
+      .adjustment-row input {
+        width: 78px;
+        min-width: 0;
+        min-height: 42px;
+        padding: 0 8px;
+        border: 1px solid #607089;
+        border-radius: 9px;
+        color: #111827;
+        font: inherit;
+        text-align: center;
+      }
+      .score-dialog-empty { color: #aab9cc; }
+      .winner-name.score-flash { color: #a7f3d0; outline: 2px solid #34d399; outline-offset: 4px; }
+      .score-award-toast {
+        position: fixed;
+        z-index: 25;
+        right: 24px;
+        bottom: 24px;
+        padding: 12px 18px;
+        border: 1px solid #34d399;
+        border-radius: 12px;
+        color: #d1fae5;
+        background: #064e3b;
+        font-size: 1rem;
+        font-weight: 800;
+        box-shadow: 0 12px 36px #0006;
+      }
+      .score-award-toast[hidden] { display: none; }
       @media (max-width: 900px) {
         body { padding: 20px; }
         .layout { grid-template-columns: 1fr; }
         .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 600px) {
-        header { align-items: flex-start; flex-direction: column; padding: 54px 0 0; }
-        .top-actions { top: 0; }
-        .round-panel { flex-direction: column; gap: 14px; padding: 18px; }
-        #start { width: 100%; }
+        header { align-items: flex-start; flex-direction: column; padding: 58px 0 0; }
+        .top-actions { top: 0; right: 0; left: auto; }
+        #start { min-height: 108px; }
         .winner { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 12px; padding: 12px; }
         .winner-time { grid-column: 2; }
         .winner.empty { grid-template-columns: 92px minmax(0, 1fr); }
         .sidebar { grid-template-columns: 1fr; }
+        .adjustment-row { grid-template-columns: minmax(80px, 1fr) 38px 62px 38px; gap: 6px; padding: 8px; }
+        .adjustment-row input { width: 62px; }
+        .adjustment-row .apply-score { grid-column: 2 / -1; width: 100%; }
       }
     </style>
   </head>
@@ -152,19 +246,19 @@
         <span class="status-label">人</span>
       </div>
       <div class="top-actions">
+        <button id="adjust-scores" type="button" disabled>調整分數</button>
         <button id="reset" type="button" disabled>全部重置</button>
       </div>
     </header>
+    <div class="connection-banner" id="connection-banner" role="status" aria-live="polite" hidden>
+      Firebase 連線中斷，正在重新連線…
+    </div>
     <main class="layout">
       <section class="main-column">
         <div class="round-panel">
           <button id="start" type="button" disabled>開始</button>
-          <div class="round-info">
-            <div class="countdown" id="countdown" aria-live="assertive"></div>
-            <div id="round-status">正在連線至 Firebase…</div>
-          </div>
-          <div class="error" id="error" aria-live="polite"></div>
         </div>
+        <div class="error" id="error" aria-live="polite"></div>
         <section class="winners" id="winners" aria-label="搶答名次"></section>
       </section>
       <aside class="sidebar">
@@ -172,6 +266,10 @@
           <h2>玩家加入</h2>
           <div id="qrcode" aria-label="玩家連線 QR Code"></div>
           <p class="qr-caption">掃描加入搶答</p>
+          <div class="player-link">
+            <span class="player-url" id="player-url"></span>
+            <button id="copy-player-url" type="button">複製玩家網址</button>
+          </div>
         </section>
         <section class="side-card">
           <h2>記分板</h2>
@@ -179,6 +277,17 @@
         </section>
       </aside>
     </main>
+    <div class="countdown-overlay" id="countdown-overlay" role="status" aria-live="assertive" hidden></div>
+    <div class="score-dialog" id="score-dialog" role="dialog" aria-modal="true" aria-labelledby="score-dialog-title" hidden>
+      <section class="score-dialog-panel">
+        <div class="score-dialog-header">
+          <h2 id="score-dialog-title">調整分數</h2>
+          <button id="close-score-dialog" type="button">關閉</button>
+        </div>
+        <div class="adjustment-list" id="adjustment-list"></div>
+      </section>
+    </div>
+    <div class="score-award-toast" id="score-award-toast" role="status" aria-live="polite" hidden></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -194,31 +303,39 @@
       const qrTarget = document.getElementById("qrcode");
       const winnersElement = document.getElementById("winners");
       const scoreList = document.getElementById("score-list");
+      const adjustmentList = document.getElementById("adjustment-list");
+      const scoreDialog = document.getElementById("score-dialog");
       const startButton = document.getElementById("start");
       const resetButton = document.getElementById("reset");
-      const roundStatus = document.getElementById("round-status");
-      const countdown = document.getElementById("countdown");
+      const adjustScoresButton = document.getElementById("adjust-scores");
+      const countdownOverlay = document.getElementById("countdown-overlay");
       const errorElement = document.getElementById("error");
+      const connectionBanner = document.getElementById("connection-banner");
+      const awardToast = document.getElementById("score-award-toast");
+      const playerUrl = new URL("index.html", window.location.href).href;
       const configured = !Object.values(firebaseConfig).some((value) => value.startsWith("YOUR_"));
       let database;
-      let game = { status: "waiting", startAt: null, winners: [] };
+      let game = { status: "waiting", countdownEndAt: null, winners: [] };
       let scores = {};
       let serverOffset = 0;
       let offsetReady = false;
       let connected = false;
       let activating = false;
       let changingRound = false;
+      const recentScoreClicks = new Map();
+      let awardToastTimer;
 
       if (typeof QRCode === "undefined") {
         qrTarget.textContent = "QR Code 載入失敗";
       } else {
         new QRCode(qrTarget, {
-          text: new URL("index.html", window.location.href).href,
+          text: playerUrl,
           width: 196,
           height: 196,
           correctLevel: QRCode.CorrectLevel.M,
         });
       }
+      document.getElementById("player-url").textContent = playerUrl;
 
       function getWinners(value) {
         const winners = Array.isArray(value) ? value : Object.values(value || {});
@@ -229,8 +346,18 @@
         return Date.now() + serverOffset;
       }
 
+      function getCountdownEndAt(value) {
+        return Number.isFinite(value.countdownEndAt) ? value.countdownEndAt : value.startAt;
+      }
+
       function safeScoreKey(nickname) {
-        return encodeURIComponent(nickname).replace(/\./g, "%2E");
+        return encodeURIComponent(nickname)
+          .replace(/\./g, "%2E")
+          .replace(/\$/g, "%24")
+          .replace(/#/g, "%23")
+          .replace(/\[/g, "%5B")
+          .replace(/\]/g, "%5D")
+          .replace(/\//g, "%2F");
       }
 
       function renderWinners() {
@@ -256,7 +383,7 @@
           name.disabled = !winner || !connected;
           if (winner) {
             name.title = "點擊為 " + winner.nickname + " 加 1 分";
-            name.addEventListener("click", () => addScore(winner.nickname));
+            name.addEventListener("click", () => awardWinnerPoint(winner.nickname, name));
           }
           row.append(name);
 
@@ -287,6 +414,7 @@
           empty.className = "empty-score";
           empty.textContent = "尚無分數";
           scoreList.append(empty);
+          renderAdjustments();
           return;
         }
 
@@ -302,28 +430,85 @@
           item.append(name, score);
           scoreList.append(item);
         }
+        renderAdjustments();
+      }
+
+      function renderAdjustments() {
+        if (scoreDialog.hidden) return;
+        const activeElement = document.activeElement;
+        if (activeElement && activeElement.matches(".adjustment-row input")) return;
+
+        const entries = Object.entries(scores || {})
+          .filter(([, value]) => value && typeof value === "object")
+          .map(([key, value]) => ({
+            key,
+            nickname: value.nickname || key,
+            score: Math.max(0, Number(value.score) || 0),
+          }))
+          .sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "zh-Hant"));
+        adjustmentList.replaceChildren();
+
+        if (entries.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "score-dialog-empty";
+          empty.textContent = "目前沒有可調整的分數。";
+          adjustmentList.append(empty);
+          return;
+        }
+
+        for (const entry of entries) {
+          const row = document.createElement("div");
+          row.className = "adjustment-row";
+          row.dataset.key = entry.key;
+
+          const name = document.createElement("span");
+          name.className = "adjustment-name";
+          name.textContent = entry.nickname;
+
+          const minus = document.createElement("button");
+          minus.type = "button";
+          minus.dataset.action = "minus";
+          minus.setAttribute("aria-label", "扣除 " + entry.nickname + " 1 分");
+          minus.textContent = "−";
+
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = "1";
+          input.inputMode = "numeric";
+          input.value = String(entry.score);
+          input.setAttribute("aria-label", entry.nickname + " 的分數");
+
+          const plus = document.createElement("button");
+          plus.type = "button";
+          plus.dataset.action = "plus";
+          plus.setAttribute("aria-label", "增加 " + entry.nickname + " 1 分");
+          plus.textContent = "+";
+
+          const apply = document.createElement("button");
+          apply.type = "button";
+          apply.className = "apply-score";
+          apply.dataset.action = "apply";
+          apply.textContent = "設定";
+          row.append(name, minus, input, plus, apply);
+          adjustmentList.append(row);
+        }
       }
 
       function renderGame() {
         const winners = getWinners(game.winners);
-        const isCountdown = game.status === "countdown" && Number.isFinite(game.startAt);
+        const countdownEndAt = getCountdownEndAt(game);
+        const isCountdown = game.status === "countdown" && Number.isFinite(countdownEndAt);
         const secondsLeft = isCountdown
-          ? Math.max(1, Math.ceil((game.startAt - serverNow()) / 1000))
+          ? Math.max(1, Math.ceil((countdownEndAt - serverNow()) / 1000))
           : 0;
-        countdown.textContent = isCountdown ? String(secondsLeft) : "";
-
-        if (isCountdown) {
-          roundStatus.textContent = "準備開始";
-        } else if (game.status === "active" && winners.length === 5) {
-          roundStatus.textContent = "前五名已額滿";
-        } else if (game.status === "active") {
-          roundStatus.textContent = "搶答進行中";
-        } else {
-          roundStatus.textContent = "等待開始";
-        }
-
-        startButton.disabled = !connected || !offsetReady || changingRound;
+        countdownOverlay.hidden = !isCountdown;
+        countdownOverlay.textContent = isCountdown ? String(secondsLeft) : "";
+        startButton.disabled = !connected || !offsetReady || changingRound || isCountdown;
+        startButton.textContent = isCountdown ? "倒數中…" : "開始";
         resetButton.disabled = !connected || changingRound;
+        adjustScoresButton.disabled = !connected;
+        connectionBanner.hidden = connected;
         renderWinners();
       }
 
@@ -331,19 +516,45 @@
         errorElement.textContent = text;
       }
 
-      async function addScore(nickname) {
-        if (!connected) return;
+      async function changeScore(nickname, change) {
+        if (!connected) return false;
         errorElement.textContent = "";
         try {
           const scoreRef = ref(database, "scores/" + safeScoreKey(nickname));
-          const result = await runTransaction(scoreRef, (current) => ({
-            nickname,
-            score: (Number(current && current.score) || 0) + 1,
-          }), { applyLocally: false });
+          const result = await runTransaction(scoreRef, (current) => {
+            const currentScore = Number(current && current.score) || 0;
+            const nextScore = typeof change === "function"
+              ? change(currentScore)
+              : currentScore + change;
+            return { nickname, score: Math.max(0, Math.floor(nextScore)) };
+          }, { applyLocally: false });
           if (!result.committed) throw new Error("資料庫未接受加分。");
+          return true;
         } catch (error) {
-          showError("加分失敗：" + error.message);
+          showError("更新分數失敗：" + error.message);
+          return false;
         }
+      }
+
+      async function awardWinnerPoint(nickname, button) {
+        const now = performance.now();
+        const previousClick = recentScoreClicks.get(nickname);
+        if (previousClick !== undefined && now - previousClick < 500) return;
+        recentScoreClicks.set(nickname, now);
+
+        const updated = await changeScore(nickname, 1);
+        if (!updated) return;
+        button.classList.add("score-flash");
+        window.clearTimeout(button.scoreFlashTimer);
+        button.scoreFlashTimer = window.setTimeout(() => {
+          button.classList.remove("score-flash");
+        }, 700);
+        awardToast.textContent = nickname + " +1";
+        awardToast.hidden = false;
+        window.clearTimeout(awardToastTimer);
+        awardToastTimer = window.setTimeout(() => {
+          awardToast.hidden = true;
+        }, 1100);
       }
 
       async function startRound() {
@@ -355,7 +566,7 @@
           const gameRef = ref(database, "game");
           const result = await runTransaction(gameRef, () => ({
             status: "countdown",
-            startAt: serverNow() + 3000,
+            countdownEndAt: serverNow() + 3000,
             winners: [],
           }), { applyLocally: false });
           if (!result.committed) throw new Error("資料庫未接受開始指令。");
@@ -369,12 +580,16 @@
 
       async function resetAll() {
         if (!connected || changingRound) return;
+        const confirmed = window.confirm(
+          "確定要重置回合並清空所有玩家分數嗎？此操作無法復原。",
+        );
+        if (!confirmed) return;
         changingRound = true;
         errorElement.textContent = "";
         renderGame();
         try {
           await update(ref(database), {
-            game: { status: "waiting", startAt: null, winners: [] },
+            game: { status: "waiting", countdownEndAt: null, winners: [] },
             scores: null,
           });
         } catch (error) {
@@ -387,15 +602,16 @@
 
       async function activateIfReady() {
         if (activating || !offsetReady || game.status !== "countdown") return;
-        if (!Number.isFinite(game.startAt) || serverNow() < game.startAt) return;
+        const countdownEndAt = getCountdownEndAt(game);
+        if (!Number.isFinite(countdownEndAt) || serverNow() < countdownEndAt) return;
         activating = true;
         try {
           await runTransaction(ref(database, "game"), (current) => {
             if (
               !current ||
               current.status !== "countdown" ||
-              !Number.isFinite(current.startAt) ||
-              serverNow() < current.startAt
+              !Number.isFinite(getCountdownEndAt(current)) ||
+              serverNow() < getCountdownEndAt(current)
             ) {
               return;
             }
@@ -408,19 +624,95 @@
         }
       }
 
+      function openScoreDialog() {
+        renderAdjustments();
+        scoreDialog.hidden = false;
+        document.getElementById("close-score-dialog").focus();
+      }
+
+      function closeScoreDialog() {
+        scoreDialog.hidden = true;
+        adjustScoresButton.focus();
+      }
+
       startButton.addEventListener("click", startRound);
       resetButton.addEventListener("click", resetAll);
+      document.getElementById("copy-player-url").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(playerUrl);
+          } else {
+            const temporaryInput = document.createElement("textarea");
+            temporaryInput.value = playerUrl;
+            temporaryInput.setAttribute("readonly", "");
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+            document.body.append(temporaryInput);
+            temporaryInput.select();
+            const copied = document.execCommand("copy");
+            temporaryInput.remove();
+            if (!copied) throw new Error("瀏覽器不允許複製，請手動選取網址。");
+          }
+          button.textContent = "已複製";
+          window.setTimeout(() => { button.textContent = "複製玩家網址"; }, 1200);
+        } catch (error) {
+          showError("複製網址失敗：" + error.message);
+        }
+      });
+      adjustScoresButton.addEventListener("click", openScoreDialog);
+      document.getElementById("close-score-dialog").addEventListener("click", closeScoreDialog);
+      scoreDialog.addEventListener("click", (event) => {
+        if (event.target === scoreDialog) closeScoreDialog();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !scoreDialog.hidden) closeScoreDialog();
+      });
+      adjustmentList.addEventListener("focusout", (event) => {
+        if (event.target.matches(".adjustment-row input")) {
+          setTimeout(renderAdjustments, 0);
+        }
+      });
+      adjustmentList.addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const row = button.closest(".adjustment-row");
+        const input = row.querySelector("input");
+        const currentScore = Number(input.value);
+
+        if (button.dataset.action === "apply" && (!Number.isFinite(currentScore) || currentScore < 0)) {
+          showError("分數必須是大於或等於 0 的數字。");
+          input.focus();
+          return;
+        }
+
+        button.disabled = true;
+        row.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        if (button.dataset.action === "plus") {
+          await changeScore(row.querySelector(".adjustment-name").textContent, 1);
+        } else if (button.dataset.action === "minus") {
+          await changeScore(row.querySelector(".adjustment-name").textContent, -1);
+        } else {
+          await changeScore(row.querySelector(".adjustment-name").textContent, () => Math.floor(currentScore));
+        }
+        renderAdjustments();
+      });
+      adjustmentList.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && event.target.matches(".adjustment-row input")) {
+          event.preventDefault();
+          event.target.closest(".adjustment-row").querySelector('[data-action="apply"]').click();
+        }
+      });
 
       if (!configured) {
         showError("請先在 firebase-config.js 填入 Firebase 專案設定。");
-        roundStatus.textContent = "尚未設定 Firebase";
       } else {
         try {
           const app = initializeApp(firebaseConfig);
           database = getDatabase(app);
 
           onValue(ref(database, "game"), (snapshot) => {
-            game = snapshot.val() || { status: "waiting", startAt: null, winners: [] };
+            game = snapshot.val() || { status: "waiting", countdownEndAt: null, winners: [] };
             if (!["waiting", "countdown", "active"].includes(game.status)) {
               game.status = "waiting";
             }
@@ -449,12 +741,22 @@
           onValue(ref(database, ".info/connected"), (snapshot) => {
             connected = snapshot.val() === true;
             renderGame();
-            if (!connected) roundStatus.textContent = "資料庫連線中斷，正在重連…";
           });
 
           runTransaction(ref(database, "game"), (current) => {
-            if (current && ["waiting", "countdown", "active"].includes(current.status)) return;
-            return { status: "waiting", startAt: null, winners: [] };
+            if (!current || !["waiting", "countdown", "active"].includes(current.status)) {
+              return { status: "waiting", countdownEndAt: null, winners: [] };
+            }
+            const countdownEndAt = getCountdownEndAt(current);
+            if (current.status === "countdown" && !Number.isFinite(countdownEndAt)) {
+              return { status: "waiting", countdownEndAt: null, winners: [] };
+            }
+            if (current.status === "active" && !Number.isFinite(countdownEndAt)) {
+              return { ...current, countdownEndAt: 0 };
+            }
+            if (current.countdownEndAt !== countdownEndAt) {
+              return { ...current, countdownEndAt: countdownEndAt ?? null };
+            }
           }, { applyLocally: false }).catch((error) => showError("初始化遊戲狀態失敗：" + error.message));
 
           setInterval(() => {
